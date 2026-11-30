@@ -13,6 +13,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PluginTests(unittest.TestCase):
+    def test_ai_help_explains_actions_without_invoking_backend(self):
+        outputs = []
+        for invocation in ("ai", "ai help", "ai -h", "ai --help"):
+            with self.subTest(invocation=invocation):
+                script = f'source {ROOT / "shellpilot.plugin.zsh"}; {invocation}'
+                env = dict(os.environ, SHELLPILOT_BIN="/nonexistent/shellpilot")
+                result = subprocess.run(["zsh", "-fc", script], capture_output=True, text=True, env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for item in ("ai <question>", "ai cmd <description>", "ai fix", "ai explain",
+                             "ai new", "ai backend codex|claude", "ai doctor", "Ctrl+G"):
+                    self.assertIn(item, result.stdout)
+                self.assertIn("editable", result.stdout)
+                self.assertIn("never executed", result.stdout)
+                outputs.append(result.stdout)
+        self.assertTrue(all(output == outputs[0] for output in outputs))
+
     def test_source_without_omz_registers_ai(self):
         script = f'source {ROOT / "shellpilot.plugin.zsh"}; whence -w ai'
         result = subprocess.run(["zsh", "-fc", script], capture_output=True, text=True)
