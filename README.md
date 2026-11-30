@@ -14,6 +14,8 @@ Projekt zakłada wykrywanie lokalnie zainstalowanych i zalogowanych klientów Co
 | `ai explain` | Wyjaśnienie ostatniego wyniku. |
 | `ai new` | Nowa sesja wybranego backendu dla bieżącego panelu. |
 | `ai backend codex\|claude` | Wybór backendu dla bieżącego panelu. |
+| `ai help` (także `ai -h`, `ai --help` lub samo `ai`) | Pomoc z opisem poleceń, skrótu i zasad uruchamiania. |
+| `ai doctor` | Kontrola dostępności klientów i rozpoznania terminala. |
 | `Ctrl+G` | Zamiana tekstu w buforze ZLE w propozycję polecenia. |
 
 Szczegóły interfejsu i przypadki błędów opisuje [SPECIFICATION.md](SPECIFICATION.md). [ARCHITECTURE.md](ARCHITECTURE.md) zawiera analizę protokołów, bezpieczeństwa i wyboru języka. [ROADMAP.md](ROADMAP.md) definiuje MVP, backlog, kryteria akceptacji i testy. Decyzje architektoniczne mają trafiać do [docs/adr](docs/adr).

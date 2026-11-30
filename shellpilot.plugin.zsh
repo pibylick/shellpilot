@@ -28,11 +28,22 @@ _shellpilot_call() {
 
 ai() {
   local action=$1
-  if [[ -z $action ]]; then
-    print -r -- 'Usage: ai <question> | ai cmd <description> | ai fix | ai explain | ai new | ai backend codex|claude | ai doctor'
-    return 0
-  fi
   case $action in
+    ''|help|-h|--help)
+      print -r -- 'ShellPilot help
+
+  ai <question>            Ask about this terminal pane and stream the answer.
+  ai cmd <description>     Generate a command in the editable Zsh prompt.
+  ai fix                   Analyze the last failed command and suggest a fix.
+  ai explain               Explain the last command result.
+  ai new                   Start a new agent session for this pane and backend.
+  ai backend codex|claude  Select the agent for this pane.
+  ai doctor                Check installed clients and terminal detection.
+  ai help                  Show this help (also: ai -h, ai --help).
+  Ctrl+G                   Turn text in the current ZLE buffer into an editable command.
+
+Generated commands are never executed automatically. Review them, then press Enter to run.'
+      ;;
     backend)
       if [[ $2 != codex && $2 != claude ]]; then
         print -u2 -r -- 'shellpilot: choose codex or claude'

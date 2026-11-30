@@ -28,6 +28,8 @@ Agent jest uruchamiany tylko świadomym wywołaniem `ai` lub widgetu `Ctrl+G`. H
 | `ai explain` | Wyjaśnienie ostatniego wyniku z oznaczeniem jakości kontekstu; nie zmienia bufora. |
 | `ai new` | Usuwa lokalne powiązanie sesji wybranego backendu z bieżącym panelem, nie usuwa historii klienta agenta. |
 | `ai backend ...` | Zmienia backend bieżącego panelu. Każdy backend zachowuje własny identyfikator sesji; zmiana nie miesza historii. |
+| `ai`, `ai help`, `ai -h`, `ai --help` | Pokazuje lokalną pomoc z opisami poleceń i skrótu; nie uruchamia agenta. |
+| `ai doctor` | Sprawdza lokalne klienty i wykrywanie terminala bez zapytania do modelu. |
 | `Ctrl+G` | W trybie interaktywnym ZLE używa bieżącego bufora jako opisu, zachowuje go przy anulowaniu lub błędzie; po sukcesie wstawia propozycję bez `accept-line`. |
 
 Polecenia `ai cmd` wywołane jako zwykła komenda Zsh nie mają już aktywnego bufora ZLE. Propozycja: po zakończeniu zwrócić ją przez `print -z`, tak aby pojawiła się w następnym promptcie; widget `Ctrl+G` wstawia bezpośrednio do `BUFFER`. Zachowanie obu dróg musi zostać sprawdzone w interaktywnym Zsh. Nie wolno używać `eval`, `zle accept-line`, dopisywać znaku nowej linii do wstrzykniętego bufora ani wywoływać terminalowego `send_text` do uruchamiania komend.
