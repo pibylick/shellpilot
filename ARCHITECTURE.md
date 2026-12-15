@@ -1,74 +1,74 @@
-# Architektura i analiza techniczna — projekt
+# Architecture and technical analysis
 
-Stan źródeł: 2026-11-26. Wybór Python dla MVP i zakres `combined` zaakceptowane 2026-11-26; pozostałe decyzje wymagają uzgodnienia.
+Sources as of: 2026-11-26. Python for the MVP and the `combined` scope accepted on 2026-11-26; other decisions still need agreement.
 
-## Przepływ
+## Flow
 
 ```text
-Zsh / OMZ (ai, widget ZLE, preexec/precmd)
-  ├─ identyfikator panelu + ostatnie polecenie + exit code + cwd
-  └─ klient shellpilot (oddzielny proces, NDJSON)
-       ├─ redakcja / limity / normalizacja kontekstu
-       ├─ adapter cmux (CLI lub Socket API)
-       ├─ adapter iTerm2 (mały most Python API)
-       ├─ rejestr sesji per panel i backend
-       ├─ adapter Claude Code (stream-json)
-       └─ adapter Codex (app-server lub exec --json)
+Zsh / OMZ (ai, ZLE widget, preexec/precmd)
+  ├─ pane identifier + last command + exit code + cwd
+  └─ shellpilot client (separate process, NDJSON)
+       ├─ redaction / limits / context normalization
+       ├─ cmux adapter (CLI or Socket API)
+       ├─ iTerm2 adapter (small Python API bridge)
+       ├─ session registry per pane and backend
+       ├─ Claude Code adapter (stream-json)
+       └─ Codex adapter (app-server or exec --json)
            ↓
-       text_delta do terminala / command_candidate do ZLE
+       text_delta to the terminal / command_candidate to ZLE
 ```
 
-Wtyczka Zsh jest cienka: obsługuje hooki, wybór panelu, wywołanie klienta i edycję bufora. Klient odpowiada za protokoły, stan, filtrowanie i błędy. Bez daemona w MVP. Identyfikatory sesji są indeksowane parą `(adapter:panel_id, backend)`, z oddzielną wartością wybranego backendu per panel. Trzeba sprawdzić cykl życia ID po zamknięciu/odtworzeniu panelu, aby uniknąć przypadkowego wznowienia cudzej sesji.
+The Zsh plugin is thin: it handles hooks, pane selection, the client call and buffer editing. The client is responsible for protocols, state, filtering and errors. No daemon in the MVP. Session IDs are keyed by the pair `(adapter:panel_id, backend)`, with a separate selected-backend value per pane. The ID life cycle after a pane is closed or restored must be checked to avoid accidentally resuming someone else's session.
 
-## Co potwierdzają interfejsy
+## What the interfaces confirm
 
-| Obszar | Potwierdzona możliwość | Ograniczenie / wniosek dla projektu |
+| Area | Confirmed capability | Limitation / conclusion for the project |
 | --- | --- | --- |
-| Claude Code | `claude -p --input-format stream-json --output-format stream-json --verbose`, delty przy `--include-partial-messages`; `--resume <id>`; `--tools ""` ogranicza wbudowane narzędzia. [CLI](https://code.claude.com/docs/en/cli-reference), [streaming](https://code.claude.com/docs/en/headless) | Trzeba parsować typ zdarzenia i `result`, nie wycinać tekstu z TUI. `--tools` nie blokuje samych MCP, więc wymagane odcięcie MCP i test negatywny. Nie zakładać, że każda linia stdout jest deltą tekstu. |
-| Codex CLI | `codex exec --json` emituje JSONL, `codex exec resume <id>` wznawia sesję. [CLI](https://developers.openai.com/codex/cli/reference) | `exec` uruchamia nowy proces na turę. `--json` opisuje zdarzenia, nie gwarantuje przyrostowych tokenów w każdym wydaniu. `resume --last` nie nadaje się do izolacji paneli. Konfiguracja narzędzi wymaga testu wersji. |
-| Codex App Server | Dwukierunkowy protokół JSON-RPC/JSONL: `initialize` → `initialized` → `thread/start`/`thread/resume` → `turn/start`, zdarzenia `item/agentMessage/delta`, `turn/completed`. [Dokumentacja](https://developers.openai.com/codex/app-server) | Najlepsza ścieżka do streamingu i sesji. Klient musi obsłużyć żądania serwera i jawnie odmówić uruchomienia narzędzi; wymagana weryfikacja, czy da się zapewnić ścisły brak side effects przy dostępnej konfiguracji. |
-| cmux | CLI i lokalny Unix socket z JSON `method`/`params`, `--json`, ID powierzchni z `CMUX_SURFACE_ID`; `read-screen` / `surface.read_text` opisuje też repozytorium cmux. [API](https://cmux.com/docs/api), [kontrakt CLI](https://github.com/manaflow-ai/cmux/blob/main/docs/cli-contract.md) | Socket może być wyłączony lub ograniczony do procesów potomnych cmux. Wyłącznie odczyt przypisanej powierzchni. Zrzut ekranu nie rozdziela stdout/stderr. Udokumentowano przypadki, gdy niepoprawny parametr celu odczytywał aktywną powierzchnię: wymagany test właściwego panelu i odmowa przy niepewnym adresowaniu. [Zgłoszenie cmux](https://github.com/manaflow-ai/cmux/issues/12937) |
-| iTerm2 | Python API: `session_id`, `async_get_line_info`, `async_get_contents`, `async_get_screen_contents`; zalecana transakcja dla spójnego odczytu historii. [Session](https://iterm2.com/python-api/session.html) | API wymaga włączonego dostępu/zgody. Shell Integration pomaga śledzić polecenia i CWD, lecz nie stanowi gwarancji rozdzielenia strumieni. Adapter nie używa `async_send_text` do komend. |
-| Zsh / OMZ | `zle -N`, `bindkey`, `BUFFER`/`LBUFFER`, `print -z`; `preexec`/`precmd`; zewnętrzna wtyczka OMZ może być ładowana z katalogu custom. [ZLE](https://zsh.sourceforge.io/Doc/Release/Zsh-Line-Editor.html), [funkcje](https://zsh.sourceforge.io/Doc/Release/Functions.html), [OMZ](https://github.com/ohmyzsh/ohmyzsh/wiki/External-plugins) | Hooki trzeba dodawać bez nadpisywania istniejących. `precmd` musi przechwycić `$?` przed innymi czynnościami; widget musi zachować bufor przy błędzie i działać w keymapach emacs/vi. Skrót `Ctrl+G` może kolidować z lokalnym mapowaniem. |
+| Claude Code | `claude -p --input-format stream-json --output-format stream-json --verbose`, deltas with `--include-partial-messages`; `--resume <id>`; `--tools ""` restricts built-in tools. [CLI](https://code.claude.com/docs/en/cli-reference), [streaming](https://code.claude.com/docs/en/headless) | The event type and `result` must be parsed; text must not be cut out of the TUI. `--tools` does not block MCP itself, so MCP must be cut off and covered by a negative test. Do not assume that every stdout line is a text delta. |
+| Codex CLI | `codex exec --json` emits JSONL, `codex exec resume <id>` resumes a session. [CLI](https://developers.openai.com/codex/cli/reference) | `exec` starts a new process per turn. `--json` describes events but does not guarantee incremental tokens in every release. `resume --last` is not suitable for pane isolation. Tool configuration needs a version test. |
+| Codex App Server | Bidirectional JSON-RPC/JSONL protocol: `initialize` → `initialized` → `thread/start`/`thread/resume` → `turn/start`, events `item/agentMessage/delta`, `turn/completed`. [Documentation](https://developers.openai.com/codex/app-server) | Best path for streaming and sessions. The client must handle server requests and explicitly refuse tool execution; it must be verified that strictly no side effects can be ensured with the available configuration. |
+| cmux | CLI and a local Unix socket with JSON `method`/`params`, `--json`, surface ID from `CMUX_SURFACE_ID`; `read-screen` / `surface.read_text` are also described in the cmux repository. [API](https://cmux.com/docs/api), [CLI contract](https://github.com/manaflow-ai/cmux/blob/main/docs/cli-contract.md) | The socket can be disabled or limited to cmux child processes. Read only the assigned surface. A screen dump does not separate stdout/stderr. Cases were documented where an incorrect target parameter read the active surface: a test of the correct pane and refusal on uncertain addressing are required. [cmux issue](https://github.com/manaflow-ai/cmux/issues/12937) |
+| iTerm2 | Python API: `session_id`, `async_get_line_info`, `async_get_contents`, `async_get_screen_contents`; a transaction is recommended for a consistent history read. [Session](https://iterm2.com/python-api/session.html) | The API requires enabled access/consent. Shell Integration helps track commands and CWD but does not guarantee stream separation. The adapter does not use `async_send_text` for commands. |
+| Zsh / OMZ | `zle -N`, `bindkey`, `BUFFER`/`LBUFFER`, `print -z`; `preexec`/`precmd`; an external OMZ plugin can load from the custom directory. [ZLE](https://zsh.sourceforge.io/Doc/Release/Zsh-Line-Editor.html), [functions](https://zsh.sourceforge.io/Doc/Release/Functions.html), [OMZ](https://github.com/ohmyzsh/ohmyzsh/wiki/External-plugins) | Hooks must be added without overwriting existing ones. `precmd` must capture `$?` before anything else; the widget must keep the buffer on error and work in emacs/vi keymaps. The `Ctrl+G` shortcut can collide with a local binding. |
 
-## Wybór klienta
+## Client language choice
 
-| Język | Opóźnienie i dystrybucja | JSON stream i utrzymanie | Ocena |
+| Language | Latency and distribution | JSON stream and maintenance | Assessment |
 | --- | --- | --- | --- |
-| Python | Start interpretera i `venv` zwiększają koszt oraz instalację; na macOS interpreter może wymagać osobnego dostarczenia. | Standardowe `asyncio`/`json`, oficjalny pakiet iTerm2; jeden język dla obu adapterów. | **Uzgodniony wybór MVP**: upraszcza sprawdzenie trudnych integracji, bez mostu międzyjęzykowego. |
-| Go | Mały koszt startu, jeden binarny artefakt per architektura. | Prosty NDJSON i procesy; iTerm2 wymaga mostu Python lub własnej implementacji jego protokołu. | Dobra alternatywa po stabilizacji kontraktu. |
-| Rust | Mały koszt startu, jeden artefakt, kontrola pamięci. | Solidne biblioteki, większy nakład pracy; iTerm2 dalej wymaga mostu. | Sensowny przy twardym celu dystrybucji jednego pliku. |
-| TypeScript | Runtime Node i pakiety powiększają instalację; koszt startu zależy od sposobu pakowania. | Wygodne zdarzenia i JSON, lecz iTerm2 wymaga mostu Python. | Dobre dla zespołu TS, słabsze dla lekkiej instalacji na macOS. |
+| Python | Interpreter start-up and `venv` add cost and installation steps; on macOS the interpreter may need separate delivery. | Standard `asyncio`/`json`, official iTerm2 package; one language for both adapters. | **Agreed MVP choice**: simplifies checking difficult integrations, no cross-language bridge. |
+| Go | Low start-up cost, one binary per architecture. | Simple NDJSON and processes; iTerm2 needs a Python bridge or its own implementation of the protocol. | Good alternative once the contract is stable. |
+| Rust | Low start-up cost, one artifact, memory control. | Solid libraries, more effort; iTerm2 still needs a bridge. | Sensible with a hard goal of single-file distribution. |
+| TypeScript | The Node runtime and packages increase installation size; start-up cost depends on packaging. | Convenient events and JSON, but iTerm2 needs a Python bridge. | Good for a TS team, weaker for a light macOS install. |
 
-Opóźnienie odpowiedzi dominuje zwykle start agenta i sieć; to hipoteza do zmierzenia, nie wynik benchmarku. Przed wydaniem mierzymy medianę/P95 startu klienta, czas do pierwszej delty, RSS, czas adaptera i zachowanie po wznowieniu na Intel i Apple Silicon. Wybór Python dla MVP jest przyjęty; pomiary mogą uzasadnić zmianę w kolejnym ADR.
+Response latency is usually dominated by agent start-up and the network; this is a hypothesis to measure, not a benchmark result. Before release we measure median/P95 client start-up, time to first delta, RSS, adapter time, and behavior after resume on Intel and Apple Silicon. Python for the MVP is accepted; measurements can justify a change in a later ADR.
 
-## Protokół i sesje
+## Protocol and sessions
 
-1. Zsh rozpoznaje `panel_key` i zbiera lokalne metadane. Jeśli brak jednoznacznego panelu, `ai fix`/`explain` nie sięgają do aktywnego okna na ślepo.
-2. Adapter pobiera ograniczony wycinek tekstu, oznacza źródło i dostępność. Redaktor usuwa sekwencje sterujące, przycina, maskuje sekrety. Nie zapisuje surowego wyniku na dysk.
-3. Backend otrzymuje wyłącznie jawnie zbudowane dane. Parser sprawdza schemat zdarzeń i dopuszcza do renderera jedynie tekst odpowiedzi; linie z nieznanych zdarzeń są ignorowane lub zgłaszane jako błąd protokołu.
-4. `command_candidate` jest niezaufanym tekstem. Klient usuwa obramowanie Markdown, odrzuca wielowierszowe/control characters i limity; Zsh wstawia go do edycji, nigdy do wykonania.
-5. Sesję zapisujemy po poprawnym zakończeniu. `ai new` usuwa tylko mapowanie dla wybranego backendu i panelu. Brak sesji powoduje utworzenie nowej, nie wznowienie „ostatniej globalnej”.
+1. Zsh resolves `panel_key` and collects local metadata. If there is no unambiguous pane, `ai fix`/`explain` do not blindly read the active window.
+2. The adapter reads a bounded text slice and marks its source and availability. The redactor removes control sequences, trims and masks secrets. It does not save raw output to disk.
+3. The backend receives only explicitly built data. The parser checks the event schema and passes only answer text to the renderer; lines with unknown events are ignored or reported as a protocol error.
+4. `command_candidate` is untrusted text. The client removes Markdown fences, rejects multi-line text, control characters and oversize values; Zsh inserts it for editing, never for execution.
+5. The session is saved after successful completion. `ai new` removes only the mapping for the selected backend and pane. A missing session causes a new one to be created, not a resume of the "last global" one.
 
-Wybór Codex: preferować App Server po potwierdzeniu blokady narzędzi i zgodności z lokalnym `codex login`; `exec --json` pozostaje wariantem prostszym operacyjnie i ścieżką porównawczą. Nie proponujemy importu tokenów ani konfiguracji osobnego OAuth, ponieważ cel zakłada istniejące lokalne logowanie. Każdy fallback musi spełniać ten sam test braku wykonywania narzędzi.
+Codex choice: prefer the App Server once tool blocking and compatibility with the local `codex login` are confirmed; `exec --json` remains the operationally simpler variant and the comparison path. We do not propose importing tokens or configuring separate OAuth, because the goal assumes the existing local login. Every fallback must pass the same no-tool-execution test.
 
-## Ryzyka i bramki wykonalności
+## Risks and feasibility gates
 
-**Rozdzielne stdout/stderr.** Terminal renderuje połączony strumień; hooki Zsh znają tekst polecenia i status, lecz nie oryginalne deskryptory procesu potomnego. Przechwytywanie przez przekierowanie, `tee`, koproces lub PTY zmienia zachowanie poleceń, TTY i potoków. Uzgodniony zakres MVP podaje `combined`, a pola osobnych strumieni pozostają `null` przy braku wiarygodnego źródła.
+**Separate stdout/stderr.** The terminal renders a combined stream; Zsh hooks know the command text and status, but not the original file descriptors of the child process. Capturing through redirection, `tee`, a coprocess or a PTY changes the behavior of commands, TTY and pipes. The agreed MVP scope reports `combined`, and the separate-stream fields stay `null` without a reliable source.
 
-**Zakaz autonomicznego wykonania.** Read-only sandbox sam w sobie nie oznacza „bez wykonania” i może nie chronić sekretów w czytelnym katalogu. Dla każdego wspieranego wydania klienta testujemy próbę wywołania narzędzia oraz odmowę lub brak możliwości. Jeśli nie da się tego wykazać, backend pozostaje niedostępny. Nie polegamy wyłącznie na instrukcji modelu.
+**No autonomous execution.** A read-only sandbox by itself does not mean "no execution" and may not protect secrets in a readable directory. For every supported client release we test a tool-call attempt and its refusal or impossibility. If this cannot be shown, the backend stays unavailable. We do not rely only on model instructions.
 
-**Granice ostatniego wyniku.** Scrollback może zostać wyczyszczony, nadpisany, pochodzić z programu pełnoekranowego lub komendy w SSH. Adapter zwraca `unavailable` zamiast udawać kompletny zapis.
+**Last-output boundaries.** Scrollback can be cleared, overwritten, come from a full-screen program or a command over SSH. The adapter returns `unavailable` instead of pretending to have a complete record.
 
-**Subskrypcja i regulaminy.** ShellPilot wywołuje niezmodyfikowane lokalne CLI użytkownika; zgodność planu, limitów i logowania należy sprawdzić przy wydaniu. Nie czyta plików poświadczeń. [Claude Code legal](https://code.claude.com/docs/en/legal-and-compliance), [Codex jako platforma](https://developers.openai.com/blog/codex-as-a-platform).
+**Subscriptions and terms.** ShellPilot calls the user's unmodified local CLIs; plan, limit and login compliance must be checked at release. It does not read credential files. [Claude Code legal](https://code.claude.com/docs/en/legal-and-compliance), [Codex as a platform](https://developers.openai.com/blog/codex-as-a-platform).
 
-## Porównanie istniejących projektów
+## Comparison with existing projects
 
-| Projekt | Co potwierdza / czego można się nauczyć | Różnica względem ShellPilot |
+| Project | What it confirms / what we can learn | Difference from ShellPilot |
 | --- | --- | --- |
-| [myk-org/claude-shell](https://github.com/myk-org/claude-shell) | Wtyczka OMZ i widgety ZLE, opcjonalny Kitty scrollback. | Jeden backend, funkcje scrollback związane z Kitty; ShellPilot planuje cmux/iTerm2 i jawny JSON stream. |
-| [powowbox/codex-shell-assistant](https://github.com/powowbox/codex-shell-assistant) | Zsh bez obowiązkowego OMZ, Codex z istniejącym logowaniem, iTerm2 Python API i edytowalna komenda. Szczególnie przydatny wzór kontroli tożsamości panelu i testów instalatora. | Głównie Codex+iTerm2; ShellPilot planuje dwa backendy, cmux i sesje per panel. |
-| [fluffypony/nsh](https://github.com/fluffypony/nsh) | Bogaty kontekst i historia z lokalnym stanem. | Używa wrappera PTY i osobnej infrastruktury, sprzecznych z założeniem lekkiej wtyczki. |
-| [Deltik/shell-ai](https://github.com/Deltik/shell-ai) | Rust CLI, streaming, integracje powłok i obydwa lokalne CLI; pokazuje, że blokada narzędzi wymaga jawnych flag. | Szerszy produkt wielu providerów; ShellPilot skupia się na kontekście panelu i niezależnych sesjach. |
+| [myk-org/claude-shell](https://github.com/myk-org/claude-shell) | OMZ plugin and ZLE widgets, optional Kitty scrollback. | One backend, scrollback features tied to Kitty; ShellPilot targets cmux/iTerm2 and an explicit JSON stream. |
+| [powowbox/codex-shell-assistant](https://github.com/powowbox/codex-shell-assistant) | Zsh without mandatory OMZ, Codex with the existing login, iTerm2 Python API and an editable command. A particularly useful model for pane-identity checks and installer tests. | Mainly Codex + iTerm2; ShellPilot targets two backends, cmux and per-pane sessions. |
+| [fluffypony/nsh](https://github.com/fluffypony/nsh) | Rich context and history with local state. | Uses a PTY wrapper and separate infrastructure, which conflict with the lightweight-plugin goal. |
+| [Deltik/shell-ai](https://github.com/Deltik/shell-ai) | Rust CLI, streaming, shell integrations and both local CLIs; shows that tool blocking needs explicit flags. | Broader multi-provider product; ShellPilot focuses on pane context and independent sessions. |
 
-Wykorzystanie pomysłów nie oznacza kopiowania kodu. Licencje i zakres ewentualnego zapożyczenia należy sprawdzić przed implementacją.
+Using ideas does not mean copying code. Licenses and the scope of any borrowing must be checked before implementation.
