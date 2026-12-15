@@ -1,24 +1,24 @@
-# ADR 0001: Granice wtyczki i wybór klienta
+# ADR 0001: Plugin boundaries and client choice
 
-Status: **częściowo zaakceptowane** — Python i `combined` w MVP uzgodnione; reszta architektury pozostaje projektem.
-Data: 2026-11-26
+Status: **partly accepted** — Python and `combined` for the MVP are agreed; the rest of the architecture remains a proposal.
+Date: 2026-11-26
 
-## Kontekst
+## Context
 
-ShellPilot ma działać w Zsh bez zmiany terminala i bez wrappera PTY. Integracja iTerm2 ma oficjalną bibliotekę Python; cmux ma CLI i Unix socket. Oba backendy dostarczają strukturalne zdarzenia JSON, ale różnią się sesjami i uprawnieniami.
+ShellPilot must work in Zsh without changing the terminal and without a PTY wrapper. The iTerm2 integration has an official Python library; cmux has a CLI and a Unix socket. Both backends provide structured JSON events, but they differ in sessions and permissions.
 
-## Propozycja
+## Proposal
 
-Cienka wtyczka Zsh zbiera metadane powłoki i edytuje ZLE. Osobny klient Python odpowiada za oba adaptery terminala, oba backendy, redakcję i stan sesji. Komunikacja wewnętrzna to wersjonowany NDJSON. Nie ma daemona.
+A thin Zsh plugin collects shell metadata and edits ZLE. A separate Python client is responsible for both terminal adapters, both backends, redaction and session state. Internal communication is versioned NDJSON. There is no daemon.
 
-Codex App Server jest preferowaną ścieżką, jeśli test potwierdzi pełną blokadę narzędzi przy istniejącym lokalnym logowaniu; `codex exec --json` jest wariantem porównawczym. Claude Code używa `stream-json`. Wydanie nie może deklarować osobnych stdout/stderr na podstawie scrollback.
+The Codex App Server is the preferred path if a test confirms full tool blocking with the existing local login; `codex exec --json` is the comparison variant. Claude Code uses `stream-json`. A release must not claim separate stdout/stderr based on scrollback.
 
-## Alternatywy
+## Alternatives
 
-- Go lub Rust jako główny klient zmniejszają zależności instalacji i czas startu, ale wymagają mostu Python do oficjalnego iTerm2 API albo utrzymywania własnego protokołu.
-- TypeScript ułatwia obsługę zdarzeń, lecz wymaga runtime i również mostu iTerm2.
-- Wrapper PTY dałby pełniejszy zapis wyniku, ale narusza podstawowy warunek produktu.
+- Go or Rust as the main client reduce installation dependencies and start-up time, but need a Python bridge to the official iTerm2 API or maintenance of a custom protocol implementation.
+- TypeScript makes event handling easier, but needs a runtime and also an iTerm2 bridge.
+- A PTY wrapper would give a fuller output record, but violates a core product requirement.
 
-## Konsekwencje i warunki zmiany
+## Consequences and conditions for change
 
-Python wymaga kontrolowanego sposobu instalacji i pomiaru opóźnienia. Jeśli P95 lub dystrybucja okażą się nieakceptowalne, wracamy do wyboru języka. Jeśli żadna konfiguracja Codex CLI nie zagwarantuje braku autonomicznych narzędzi, backend pozostaje wyłączony do rozwiązania tego problemu. Zakres MVP dla oddzielnych strumieni jest uzgodniony: `combined` z jawną niedostępnością stdout/stderr. Ewentualne przechwytywanie osobnych strumieni wymaga odrębnej decyzji i ADR.
+Python needs a controlled installation method and latency measurement. If P95 or distribution turns out to be unacceptable, we return to the language choice. If no Codex CLI configuration can guarantee the absence of autonomous tools, the backend stays disabled until this is solved. The MVP scope for separate streams is agreed: `combined` with explicit unavailability of stdout/stderr. Any capture of separate streams needs a separate decision and ADR.

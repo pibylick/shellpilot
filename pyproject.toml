@@ -5,13 +5,39 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shellpilot"
 version = "0.1.0"
-description = "Terminal-native AI assistant for Zsh, cmux and iTerm2"
+description = "AI assistant for Zsh in iTerm2 and cmux on macOS, powered by your local Claude Code or Codex CLI"
+readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+authors = [{ name = "ShellPilot contributors" }]
+keywords = [
+    "zsh", "zsh-plugin", "oh-my-zsh", "terminal", "shell", "cli", "ai", "ai-assistant",
+    "llm", "claude-code", "codex-cli", "iterm2", "cmux", "macos", "command-line",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: MacOS X",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Unix Shell",
+    "Topic :: System :: Shells",
+    "Topic :: Terminals",
+    "Topic :: Utilities",
+]
 dependencies = []
 
 [project.optional-dependencies]
 iterm2 = ["iterm2"]
+
+[project.urls]
+Homepage = "https://github.com/pibylick/shellpilot"
+Repository = "https://github.com/pibylick/shellpilot"
+Issues = "https://github.com/pibylick/shellpilot/issues"
+Documentation = "https://github.com/pibylick/shellpilot#readme"
 
 [project.scripts]
 shellpilot = "shellpilot.__main__:main"

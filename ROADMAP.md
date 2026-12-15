@@ -1,59 +1,59 @@
-# Roadmap, MVP i strategia testów — projekt
+# Roadmap, MVP and test strategy
 
-Status: implementacja wersji rozwojowej na gałęzi `feat/mvp`; walidacja na macOS pozostaje otwarta. Klient Python, `combined`, oba terminale, wykrywanie CLI, nazwa ShellPilot i licencja Apache-2.0 zostały uzgodnione.
+Status: development version implemented; macOS validation remains open. The Python client, `combined` output, both terminals, CLI detection, the ShellPilot name and the Apache-2.0 license are agreed.
 
-## MVP — zakres częściowo uzgodniony
+## MVP — partly agreed scope
 
-1. Cienka wtyczka Zsh działająca przez `source` i jako zewnętrzna wtyczka Oh My Zsh; `ai`, `ai cmd`, `ai fix`, `ai explain`, `ai new`, `ai backend`, `Ctrl+G`.
-2. Klient Python uruchamiany na żądanie, bez daemona, z wersjonowanym NDJSON i streamingiem tekstu w bieżącym terminalu.
-3. Dwa backendy korzystające z lokalnych logowań: Claude Code stream-json i Codex App Server lub `exec --json`, po przejściu testów blokady narzędzi.
-4. Osobne adaptery cmux i iTerm2 już w MVP; panel ID, ograniczony scrollback, metadane z hooków Zsh; jawna degradacja przy braku API.
-5. Osobne sesje dla `(panel, backend)`, bez globalnego `--last`; atomowy lokalny zapis tylko identyfikatorów i ustawień.
-6. Ograniczanie i maskowanie kontekstu, brak automatycznego wykonania, propozycje wyłącznie w edytowalnym buforze.
-7. Instalacja/odinstalowanie bez naruszania innych hooków i mapowań. Wykrywanie zainstalowanych Codex CLI i Claude Code oraz diagnostyka braku; bez instalacji tych klientów. `ai doctor` pozostaje propozycją pomocniczego polecenia.
+1. A thin Zsh plugin that works through `source` and as an external Oh My Zsh plugin; `ai`, `ai cmd`, `ai fix`, `ai explain`, `ai new`, `ai backend`, `Ctrl+G`.
+2. A Python client started on demand, no daemon, with versioned NDJSON and text streaming in the current terminal.
+3. Two backends that use local logins: Claude Code stream-json and Codex App Server or `exec --json`, after they pass the tool-blocking tests.
+4. Separate cmux and iTerm2 adapters already in the MVP; pane ID, bounded scrollback, metadata from Zsh hooks; explicit degradation when an API is missing.
+5. Separate sessions for `(pane, backend)`, without a global `--last`; atomic local storage of IDs and settings only.
+6. Context limits and masking, no automatic execution, suggestions only in the editable buffer.
+7. Install/uninstall without breaking other hooks and bindings. Detection of installed Codex CLI and Claude Code with diagnostics when missing; these clients are not installed. `ai doctor` remains a helper command.
 
-Uzgodniony zakres MVP dostarcza `combined` terminal output. Oddzielne `stdout` i `stderr` mają status `unavailable`, dopóki nie istnieje źródło, które je wiarygodnie rozdziela.
+The agreed MVP scope delivers `combined` terminal output. Separate `stdout` and `stderr` have the status `unavailable` until a source exists that separates them reliably.
 
-## Backlog po MVP
+## Backlog after the MVP
 
-- Opcjonalna, świadomie włączana rejestracja osobnych stdout/stderr z analizą wpływu na TTY, potoki i programy interaktywne; nie wolno jej włączyć domyślnie.
-- Pomiar i ewentualna migracja klienta do Go/Rust, jeśli start P95 lub dystrybucja Pythona nie spełnią ustalonych celów.
-- Inne terminale, selekcja własnego fragmentu scrollback, podgląd danych przed wysłaniem, własne wzorce redakcji.
-- Rozszerzony format odpowiedzi komend, historia propozycji, telemetria wyłącznie po świadomej zgodzie.
-- Pakowanie Homebrew i automatyczne testy na macOS po ustaleniu minimalnych wersji.
+- Optional, deliberately enabled capture of separate stdout/stderr, with an analysis of the impact on TTY, pipes and interactive programs; it must never be enabled by default.
+- Measurement and possible migration of the client to Go/Rust if P95 start-up or Python distribution does not meet the agreed targets.
+- Other terminals, selection of a custom scrollback fragment, preview of data before sending, custom redaction patterns.
+- An extended command answer format, suggestion history, telemetry only with explicit consent.
+- Homebrew packaging and automated macOS tests after minimum versions are set.
 
-## Kryteria akceptacji MVP
+## MVP acceptance criteria
 
-| ID | Sprawdzalny warunek |
+| ID | Verifiable condition |
 | --- | --- |
-| A1 | Na macOS interaktywny Zsh ładuje plugin z OMZ i przez `source`; ponowne ładowanie nie powiela hooków ani mapowań. |
-| A2 | `ai` dla Claude i Codex wyświetla pierwszą dostępną deltę przed zakończeniem tury, bez surowego JSON; błąd protokołu ma czytelny status. |
-| A3 | Dwa panele jednego terminala i dwa backendy tworzą cztery niezależne mapowania; wznowienie po restarcie powłoki trafia do właściwej sesji. |
-| A4 | `ai fix` używa ostatniego polecenia i exit code z tej samej powłoki; przy niepewnym output pokazuje brak danych. |
-| A5 | cmux i iTerm2 odczytują tylko panel wywołujący; przy odmowie dostępu lub braku API klient nie pobiera danych z innego panelu. |
-| A6 | `ai cmd` i `Ctrl+G` wstawiają jednowierszową propozycję do ZLE; Enter nie jest generowany; anulowanie i błąd zachowują poprzedni bufor. |
-| A7 | Testy negatywne pokazują, że wywołane CLI nie może uruchomić narzędzia shell, zapisać pliku ani użyć skonfigurowanego MCP. Backend, którego nie da się ograniczyć, jest odrzucany. |
-| A8 | Typowe sekrety, URL z hasłem oraz sekwencje ANSI/OSC nie pojawiają się w danych przekazanych do mock backendu; limity rozmiaru są egzekwowane. |
-| A9 | `Ctrl+C` przerywa backend i pozostawia panel z działającą powłoką; nie zapisuje uszkodzonej sesji. |
-| A10 | Instalacja nie wymaga dodatkowego klucza API, wrappera PTY ani panelu; testy instalacji i odinstalowania zachowują istniejący `.zshrc`. |
+| A1 | On macOS, interactive Zsh loads the plugin with OMZ and through `source`; reloading does not duplicate hooks or bindings. |
+| A2 | `ai` for Claude and Codex shows the first available delta before the turn ends, without raw JSON; a protocol error has a readable status. |
+| A3 | Two panes of one terminal and two backends create four independent mappings; resume after a shell restart reaches the correct session. |
+| A4 | `ai fix` uses the last command and exit code from the same shell; with uncertain output it reports missing data. |
+| A5 | cmux and iTerm2 read only the calling pane; on access denial or a missing API the client does not read data from another pane. |
+| A6 | `ai cmd` and `Ctrl+G` insert a single-line suggestion into ZLE; no Enter is generated; cancel and error keep the previous buffer. |
+| A7 | Negative tests show that the called CLI cannot run a shell tool, write a file or use a configured MCP server. A backend that cannot be restricted is rejected. |
+| A8 | Typical secrets, URLs with passwords and ANSI/OSC sequences do not appear in the data passed to the mock backend; size limits are enforced. |
+| A9 | `Ctrl+C` stops the backend and leaves the pane with a working shell; it does not save a broken session. |
+| A10 | Installation needs no extra API key, PTY wrapper or pane; install and uninstall tests keep the existing `.zshrc`. |
 
-Wartości liczbowe czasu do pierwszej delty, RSS i minimalne wersje pozostają do ustalenia po prototypie pomiarowym; nie są w tym dokumencie pozorowane jako spełnione.
+Numeric values for time to first delta, RSS and minimum versions remain to be set after a measurement prototype; this document does not pretend they are met.
 
-## Strategia testów
+## Test strategy
 
-- **Parsery protokołów:** zapisane, zanonimizowane fixture NDJSON z obiema wersjami klientów; delty, final result, przerwanie, błąd, nieznany event, zdarzenie narzędzia, rozcięte wejście, błędny JSON, EOF bez `done`.
-- **Wtyczka Zsh:** testy w interaktywnym Zsh z pseudo-terminalem użytym wyłącznie przez test runner, bez zmiany architektury produktu; `preexec`/`precmd`, status, konflikt `Ctrl+G`, keymap emacs/vi, `print -z`, zachowanie bufora i idempotencja.
-- **Adaptery:** mock Socket API cmux oraz mock iTerm2 Python API dla limitów, błędów, tożsamości panelu, braku uprawnień i scrollback po przepełnieniu; szczególny test błędnej nazwy parametru ID powierzchni cmux i braku fallbacku do aktywnego obcego okna.
-- **Bezpieczeństwo:** podmieniony proces agenta rejestruje dokładny prompt po filtracji; testy sekretów i sekwencji sterujących. Żywe testy obu CLI sprawdzają brak tool calls i efektów ubocznych w temp dir, z ustawieniami użytkownika/MCP próbującymi je przywrócić.
-- **Sesje:** restart procesu, dwa panele, dwa backendy, `ai new`, uszkodzony plik stanu, równoczesne wywołania i przerwanie podczas zapisu.
-- **Integracja na macOS:** najnowsze wspierane cmux/iTerm2 oraz obie architektury CPU, ręczne scenariusze SSH, program pełnoekranowy, wyczyszczony scrollback i różne motywy promptu. Macierz wersji powstaje po zatwierdzeniu minimów.
-- **Wydajność:** mierzyć medianę/P95 czasu startu klienta, czasu do pierwszej delty, odczytu kontekstu, szczytowego RSS oraz rozmiar instalacji. Oddzielić opóźnienie lokalne od czasu odpowiedzi modelu.
+- **Protocol parsers:** recorded, anonymized NDJSON fixtures from both client versions; deltas, final result, interruption, error, unknown event, tool event, split input, invalid JSON, EOF without `done`.
+- **Zsh plugin:** tests in interactive Zsh with a pseudo-terminal used only by the test runner, without changing the product architecture; `preexec`/`precmd`, status, `Ctrl+G` conflict, emacs/vi keymap, `print -z`, buffer preservation and idempotency.
+- **Adapters:** a mock cmux Socket API and a mock iTerm2 Python API for limits, errors, pane identity, missing permissions and scrollback after overflow; a specific test of a wrong cmux surface-ID parameter name and of no fallback to an active foreign window.
+- **Security:** a substituted agent process records the exact prompt after filtering; tests for secrets and control sequences. Live tests of both CLIs check for no tool calls and no side effects in a temp dir, with user/MCP settings that try to restore them.
+- **Sessions:** process restart, two panes, two backends, `ai new`, a corrupted state file, concurrent calls and interruption during a write.
+- **macOS integration:** latest supported cmux/iTerm2 and both CPU architectures, manual scenarios for SSH, a full-screen program, cleared scrollback and different prompt themes. The version matrix is created after the minimums are approved.
+- **Performance:** measure median/P95 client start-up time, time to first delta, context read, peak RSS and installation size. Separate local latency from model response time.
 
-## Kolejność prac po zatwierdzeniu
+## Order of work after approval
 
-1. Próby wykonalności: ograniczenie narzędzi obu CLI, tożsamość panelu, odczyt output, zachowanie ZLE. Wyniki mogą zmienić ADR.
-2. Kontrakt NDJSON i parsery obu backendów z fixture.
-3. Adaptery i kontekst z redakcją.
-4. Stan sesji i komendy klienta.
-5. Wtyczka Zsh, instalacja i integracja.
-6. Testy macOS, pomiary, dokumentacja wydania.
+1. Feasibility trials: tool restriction in both CLIs, pane identity, output read, ZLE behavior. Results can change the ADR.
+2. NDJSON contract and parsers for both backends with fixtures.
+3. Adapters and context with redaction.
+4. Session state and client commands.
+5. Zsh plugin, installation and integration.
+6. macOS tests, measurements, release documentation.
